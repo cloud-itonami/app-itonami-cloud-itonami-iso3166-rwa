@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-rwa
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.rwandamarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-rwa")
+  (:iri-base "https://itonami.cloud/ns/rwanda-market-entry-compliance#")
+
+  (class :rwanda-market-entry-compliance/MarketEntryEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:rwanda-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :rwanda-market-entry-compliance/entityId)
+    (:required [:rwanda-market-entry-compliance/entityId :rwanda-market-entry-compliance/corporateNumber :rwanda-market-entry-compliance/legalName :rwanda-market-entry-compliance/iso3166Code :rwanda-market-entry-compliance/registrationDate :rwanda-market-entry-compliance/isSme])
+    (:invariant "No entity may advance to a procurement phase unless all mandatory compliance obligations for that phase are marked isVerified=true.")
+    (:meaning "Enforces phase-transition gates and compliance checks before allowing procurement progression."))
+
+  (class :rwanda-market-entry-compliance/ProcurementPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:rwanda-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :rwanda-market-entry-compliance/phaseId)
+    (:required [:rwanda-market-entry-compliance/phaseId :rwanda-market-entry-compliance/phaseName :rwanda-market-entry-compliance/sequenceOrder :rwanda-market-entry-compliance/isMandatory :rwanda-market-entry-compliance/governorDeadline :rwanda-market-entry-compliance/entityId :rwanda-market-entry-compliance/directiveId])
+    (:invariant "Every statute record must have a verificationUrl pointing to an issuing agency domain and a hasAmendment flag reflecting known subsequent am")
+    (:meaning "Maintains an append-only audit trail of statute source verifications against primary .gov.rw sources."))
+
+  (class :rwanda-market-entry-compliance/StatuteRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:rwanda-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :rwanda-market-entry-compliance/statuteId)
+    (:required [:rwanda-market-entry-compliance/statuteId :rwanda-market-entry-compliance/lawNumber :rwanda-market-entry-compliance/issuingAgency :rwanda-market-entry-compliance/verificationUrl :rwanda-market-entry-compliance/enactmentDate :rwanda-market-entry-compliance/hasAmendment :rwanda-market-entry-compliance/obligationId])
+    (:invariant "An entity is SME-eligible only if isSme=true and its corporateNumber is validly registered with RDB.")
+    (:meaning "Determines whether an entity qualifies for SME-specific procurement preferences under RPPA/Umucyo rules."))
+
+  (class :rwanda-market-entry-compliance/ComplianceObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:rwanda-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :rwanda-market-entry-compliance/obligationId)
+    (:required [:rwanda-market-entry-compliance/obligationId :rwanda-market-entry-compliance/obligationType :rwanda-market-entry-compliance/severity :rwanda-market-entry-compliance/isVerified :rwanda-market-entry-compliance/lastReviewDate :rwanda-market-entry-compliance/entityId])
+    (:invariant "No culture fact may be used in a governor decision unless sourceConfidence >= 0.8 and isVerified=true.")
+    (:meaning "Validates cultural and contextual facts against authoritative sources before they inform market-entry decisions."))
+
+  (class :rwanda-market-entry-compliance/CultureFact
+    (:extends [:kotoba/Resource])
+    (:implements [:rwanda-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :rwanda-market-entry-compliance/factId)
+    (:required [:rwanda-market-entry-compliance/factId :rwanda-market-entry-compliance/factCategory :rwanda-market-entry-compliance/sourceConfidence :rwanda-market-entry-compliance/isVerified :rwanda-market-entry-compliance/statuteId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A cultural or contextual fact used to inform market-entry eligibility and localisation decisions."))
+
+  (class :rwanda-market-entry-compliance/GovernorDirective
+    (:extends [:kotoba/Resource])
+    (:implements [:rwanda-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :rwanda-market-entry-compliance/directiveId)
+    (:required [:rwanda-market-entry-compliance/directiveId :rwanda-market-entry-compliance/directiveType :rwanda-market-entry-compliance/issuedAt :rwanda-market-entry-compliance/isEnforced])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An instruction issued by the market-entry compliance governor to enforce phase transitions or compliance gates."))
+
+  (relation :rwanda-market-entry-compliance/entityHasObligation
+    (:from :rwanda-market-entry-compliance/MarketEntryEntity)
+    (:to :rwanda-market-entry-compliance/ComplianceObligation)
+    (:foreign-key :rwanda-market-entry-compliance/entityId))
+
+  (relation :rwanda-market-entry-compliance/obligationDerivedFromStatute
+    (:from :rwanda-market-entry-compliance/ComplianceObligation)
+    (:to :rwanda-market-entry-compliance/StatuteRecord)
+    (:foreign-key :rwanda-market-entry-compliance/obligationId))
+
+  (relation :rwanda-market-entry-compliance/entityInProcurementPhase
+    (:from :rwanda-market-entry-compliance/MarketEntryEntity)
+    (:to :rwanda-market-entry-compliance/ProcurementPhase)
+    (:foreign-key :rwanda-market-entry-compliance/entityId))
+
+  (relation :rwanda-market-entry-compliance/governorIssuedDirective
+    (:from :rwanda-market-entry-compliance/GovernorDirective)
+    (:to :rwanda-market-entry-compliance/ProcurementPhase)
+    (:foreign-key :rwanda-market-entry-compliance/directiveId))
+
+  (relation :rwanda-market-entry-compliance/statuteInformsCultureFact
+    (:from :rwanda-market-entry-compliance/StatuteRecord)
+    (:to :rwanda-market-entry-compliance/CultureFact)
+    (:foreign-key :rwanda-market-entry-compliance/statuteId))
+
+  (action :rwanda-market-entry-compliance/register-market-entry-entity
+    (:target :rwanda-market-entry-compliance/MarketEntryEntity)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new market-entry entity record with RDB-verified corporate number and ISO 3166 country code."))
+
+  (action :rwanda-market-entry-compliance/verify-statute-source
+    (:target :rwanda-market-entry-compliance/StatuteRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a statute record as independently verified against its issuing ministry's .gov.rw hosting."))
+
+  (action :rwanda-market-entry-compliance/advance-procurement-phase
+    (:target :rwanda-market-entry-compliance/ProcurementPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transition an entity's procurement status to the next phase, gated by the compliance governor."))
+
+  (action :rwanda-market-entry-compliance/flag-compliance-gap
+    (:target :rwanda-market-entry-compliance/ComplianceObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a compliance obligation as unmet or requiring remediation, triggering governor review."))
+
+  (action :rwanda-market-entry-compliance/issue-governor-directive
+    (:target :rwanda-market-entry-compliance/GovernorDirective)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Emit a governor directive to enforce a phase gate, hold, or escalation on a procurement pipeline."))
+
+)
